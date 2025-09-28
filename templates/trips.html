@@ -1,0 +1,422 @@
+{% extends "base.html" %}
+
+{% block title %}Upcoming Trips - Transport Accounting System{% endblock %}
+
+{% block content %}
+<div class="trips-page">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Upcoming Trips & Bookings</h2>
+            <button class="btn btn-primary" onclick="addTrip()">Schedule New Trip</button>
+        </div>
+        
+        <div class="table-container">
+            <table class="table" id="tripsTable">
+                <thead>
+                    <tr>
+                        <th>Trip Date</th>
+                        <th>Vehicle</th>
+                        <th>Destination</th>
+                        <th>Booking Amount</th>
+                        <th>Paid</th>
+                        <th>To-Pay</th>
+                        <th>Collected</th>
+                        <th>Waiver</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for trip in trips %}
+                    <tr id="trip-row-{{ trip.id }}">
+                        <td>
+                            <span class="trip-date-display">{{ trip.trip_date }}</span>
+                            <input type="date" class="trip-date-edit form-control" style="display: none;" value="{{ trip.trip_date }}">
+                        </td>
+                        <td>{{ trip.vehicle_no }}</td>
+                        <td>
+                            <span class="trip-destination-display">{{ trip.to_location }}</span>
+                            <input type="text" class="trip-destination-edit form-control" style="display: none;" value="{{ trip.to_location }}">
+                        </td>
+                        <td>
+                            <span class="trip-booking-display">₹{{ "%.2f"|format(trip.total_booking or 0) }}</span>
+                            <input type="number" class="trip-booking-edit form-control" style="display: none;" value="{{ trip.total_booking or 0 }}" step="0.01">
+                        </td>
+                        <td>
+                            <span class="trip-paid-display">₹{{ "%.2f"|format(trip.total_paid or 0) }}</span>
+                            <input type="number" class="trip-paid-edit form-control" style="display: none;" value="{{ trip.total_paid or 0 }}" step="0.01">
+                        </td>
+                        <td>₹{{ "%.2f"|format(trip.total_to_pay or 0) }}</td>
+                        <td>₹{{ "%.2f"|format(trip.total_collected or 0) }}</td>
+                        <td>
+                            <span class="trip-waiver-display">₹{{ "%.2f"|format(trip.total_waiver or 0) }}</span>
+                            <input type="number" class="trip-waiver-edit form-control" style="display: none;" value="{{ trip.total_waiver or 0 }}" step="0.01">
+                        </td>
+                        <td>
+                            {% set paid_amount = trip.total_paid or 0 %}
+                            {% set booking_amount = trip.total_booking or 0 %}
+                            <span class="badge badge-{{ 'success' if paid_amount >= booking_amount and booking_amount > 0 else 'warning' }}">
+                                {{ 'Fully Paid' if paid_amount >= booking_amount and booking_amount > 0 else 'Pending' }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="trip-actions-display">
+                                <button class="btn btn-sm btn-secondary" onclick="startEditTrip({{ trip.id }})">Edit</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteTrip({{ trip.id }})">Delete</button>
+                                <button class="btn btn-sm btn-primary" onclick="updatePayment({{ trip.id }})">Update Payment</button>
+                            </div>
+                            <div class="trip-actions-edit" style="display: none;">
+                                <button class="btn btn-sm btn-success" onclick="saveEditTrip({{ trip.id }})">Save</button>
+                                <button class="btn btn-sm btn-secondary" onclick="cancelEditTrip({{ trip.id }})">Cancel</button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="10" style="text-align: center; color: var(--text-secondary);">
+                            No upcoming trips scheduled
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add Trip Modal -->
+<div class="modal" id="tripModal">
+    <div class="modal-content" style="max-width: 900px;">
+        <div class="modal-header">
+            <h3>Schedule New Trip</h3>
+            <button type="button" onclick="closeModal(this.closest('.modal'))" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="tripForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="vehicle_id" class="form-label">Vehicle *</label>
+                        <select id="vehicle_id" name="vehicle_id" class="form-control" required>
+                            <option value="">Select Vehicle</option>
+                            {% for vehicle in vehicles %}
+                            <option value="{{ vehicle.id }}">{{ vehicle.vehicle_no }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="trip_date" class="form-label">Trip Date *</label>
+                        <input type="date" id="trip_date" name="trip_date" class="form-control" required>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="from_location" class="form-label">From Location *</label>
+                        <input type="text" id="from_location" name="from_location" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="to_location" class="form-label">Destination *</label>
+                        <input type="text" id="to_location" name="to_location" class="form-control" required>
+                    </div>
+                </div>
+                
+                <!-- Booking Information -->
+                <div style="border-top: 1px solid var(--border-color); padding-top: 1rem; margin-top: 1rem;">
+                    <h4 style="margin-bottom: 1rem; color: var(--text-primary);">Booking Details</h4>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="total_booking" class="form-label">Total Booking Amount *</label>
+                            <input type="number" id="total_booking" name="total_booking" class="form-control" min="0" step="0.01" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="total_paid" class="form-label">Amount Paid</label>
+                            <input type="number" id="total_paid" name="total_paid" class="form-control" min="0" step="0.01">
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="total_to_pay" class="form-label">Amount To-Pay</label>
+                            <input type="number" id="total_to_pay" name="total_to_pay" class="form-control" min="0" step="0.01" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="total_collected" class="form-label">Amount Collected</label>
+                            <input type="number" id="total_collected" name="total_collected" class="form-control" min="0" step="0.01">
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="total_waiver" class="form-label">Waiver Amount</label>
+                            <input type="number" id="total_waiver" name="total_waiver" class="form-control" min="0" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Payment Status</label>
+                            <div id="payment_status" style="padding: 0.5rem; background: var(--secondary-color); border-radius: 4px; font-weight: 500;">
+                                Pending Payment
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal(document.getElementById('tripModal'))">Cancel</button>
+            <button type="button" class="btn btn-primary" onclick="saveTrip()">Schedule Trip</button>
+        </div>
+    </div>
+</div>
+
+<!-- Update Payment Modal -->
+<div class="modal" id="paymentModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Update Payment</h3>
+            <button type="button" onclick="closeModal(this.closest('.modal'))" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="paymentForm">
+                <input type="hidden" id="payment_trip_id" name="trip_id">
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="payment_amount" class="form-label">Payment Amount *</label>
+                        <input type="number" id="payment_amount" name="amount" class="form-control" min="0" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="payment_mode" class="form-label">Payment Mode *</label>
+                        <select id="payment_mode" name="payment_mode" class="form-control" required>
+                            <option value="">Select Mode</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Cheque">Cheque</option>
+                            <option value="UPI">UPI</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="reference_no" class="form-label">Reference Number</label>
+                        <input type="text" id="reference_no" name="reference_no" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="payment_date" class="form-label">Payment Date</label>
+                        <input type="date" id="payment_date" name="payment_date" class="form-control">
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal(document.getElementById('paymentModal'))">Cancel</button>
+            <button type="button" class="btn btn-primary" onclick="savePayment()">Update Payment</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function addTrip() {
+        // Set today's date as default
+        document.getElementById('trip_date').value = new Date().toISOString().split('T')[0];
+        openModal('tripModal');
+    }
+    
+    function startEditTrip(tripId) {
+        const row = document.getElementById(`trip-row-${tripId}`);
+        if (!row) return;
+        
+        // Show edit inputs
+        row.querySelectorAll('.trip-date-edit, .trip-destination-edit, .trip-booking-edit, .trip-paid-edit, .trip-waiver-edit').forEach(input => {
+            input.style.display = 'block';
+        });
+        
+        // Hide display spans
+        row.querySelectorAll('.trip-date-display, .trip-destination-display, .trip-booking-display, .trip-paid-display, .trip-waiver-display').forEach(span => {
+            span.style.display = 'none';
+        });
+        
+        // Show edit actions
+        row.querySelector('.trip-actions-display').style.display = 'none';
+        row.querySelector('.trip-actions-edit').style.display = 'block';
+    }
+    
+    function cancelEditTrip(tripId) {
+        const row = document.getElementById(`trip-row-${tripId}`);
+        if (!row) return;
+        
+        // Hide edit inputs
+        row.querySelectorAll('.trip-date-edit, .trip-destination-edit, .trip-booking-edit, .trip-paid-edit, .trip-waiver-edit').forEach(input => {
+            input.style.display = 'none';
+        });
+        
+        // Show display spans
+        row.querySelectorAll('.trip-date-display, .trip-destination-display, .trip-booking-display, .trip-paid-display, .trip-waiver-display').forEach(span => {
+            span.style.display = 'block';
+        });
+        
+        // Show normal actions
+        row.querySelector('.trip-actions-display').style.display = 'block';
+        row.querySelector('.trip-actions-edit').style.display = 'none';
+    }
+    
+    function saveEditTrip(tripId) {
+        const row = document.getElementById(`trip-row-${tripId}`);
+        if (!row) return;
+        
+        const updateData = {
+            trip_date: row.querySelector('.trip-date-edit').value,
+            to_location: row.querySelector('.trip-destination-edit').value,
+            total_booking: parseFloat(row.querySelector('.trip-booking-edit').value) || 0,
+            total_paid: parseFloat(row.querySelector('.trip-paid-edit').value) || 0,
+            total_waiver: parseFloat(row.querySelector('.trip-waiver-edit').value) || 0
+        };
+        
+        // Calculate to_pay
+        updateData.total_to_pay = updateData.total_booking - (updateData.total_paid + updateData.total_waiver);
+        if (updateData.total_to_pay < 0) updateData.total_to_pay = 0;
+        
+        fetch(`/api/trips/${tripId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updateData)
+        }).then(r => r.json()).then(res => {
+            if (res.success) { 
+                showAlert('Trip updated', 'success'); 
+                location.reload(); 
+            } else { 
+                showAlert(res.error || 'Update failed', 'error'); 
+            }
+        }).catch(() => showAlert('Update failed', 'error'));
+    }
+    
+    function deleteTrip(tripId) {
+        if (!confirm('Delete this trip?')) return;
+        fetch(`/api/trips/${tripId}`, { method: 'DELETE' })
+        .then(r => r.json()).then(res => {
+            if (res.success) { showAlert('Trip deleted', 'success'); location.reload(); }
+            else { showAlert(res.error || 'Delete failed', 'error'); }
+        }).catch(() => showAlert('Delete failed', 'error'));
+    }
+    
+    function updatePayment(tripId) {
+        document.getElementById('payment_trip_id').value = tripId;
+        document.getElementById('payment_date').value = new Date().toISOString().split('T')[0];
+        openModal('paymentModal');
+    }
+    
+    function saveTrip() {
+        const form = document.getElementById('tripForm');
+        const formData = new FormData(form);
+        const tripData = Object.fromEntries(formData);
+        
+        // Convert numeric fields
+        const numericFields = ['vehicle_id', 'total_booking', 'total_paid', 'total_to_pay', 'total_collected', 'total_waiver'];
+        numericFields.forEach(field => {
+            if (tripData[field]) {
+                tripData[field] = parseFloat(tripData[field]);
+            }
+        });
+        
+        // Calculate to-pay amount
+        const booking = parseFloat(tripData.total_booking) || 0;
+        const paid = parseFloat(tripData.total_paid) || 0;
+        tripData.total_to_pay = booking - paid;
+        
+        // Set default values for missing fields
+        tripData.total_expenses = 0;
+        tripData.profit_loss = 0;
+        
+        fetch('/api/trips', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(tripData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('Trip scheduled successfully!', 'success');
+                closeModal(document.getElementById('tripModal'));
+                form.reset();
+                location.reload();
+            } else {
+                showAlert(data.error || 'Failed to schedule trip', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showAlert('Failed to schedule trip', 'error');
+        });
+    }
+    
+    function savePayment() {
+        const form = document.getElementById('paymentForm');
+        const formData = new FormData(form);
+        const paymentData = Object.fromEntries(formData);
+        
+        // Convert numeric fields
+        if (paymentData.amount) {
+            paymentData.amount = parseFloat(paymentData.amount);
+        }
+        
+        const tripId = paymentData.trip_id;
+        fetch(`/api/trips/${tripId}/payment`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(paymentData)
+        }).then(r => r.json()).then(res => {
+            if (res.success) {
+                showAlert('Payment updated successfully!', 'success');
+                closeModal(document.getElementById('paymentModal'));
+                form.reset();
+                location.reload();
+            } else {
+                showAlert(res.error || 'Payment update failed', 'error');
+            }
+        }).catch(() => showAlert('Payment update failed', 'error'));
+    }
+    
+    // Auto-calculate payment status and to-pay amount
+    document.addEventListener('DOMContentLoaded', function() {
+        const bookingInput = document.getElementById('total_booking');
+        const paidInput = document.getElementById('total_paid');
+        const toPayInput = document.getElementById('total_to_pay');
+        const statusDiv = document.getElementById('payment_status');
+        
+        function calculatePaymentStatus() {
+            const booking = parseFloat(bookingInput.value) || 0;
+            const paid = parseFloat(paidInput.value) || 0;
+            const toPay = booking - paid;
+            
+            if (toPayInput) {
+                toPayInput.value = toPay.toFixed(2);
+            }
+            
+            if (statusDiv) {
+                if (paid >= booking && booking > 0) {
+                    statusDiv.textContent = 'Fully Paid';
+                    statusDiv.style.background = 'var(--success-color)';
+                    statusDiv.style.color = 'white';
+                } else if (paid > 0) {
+                    statusDiv.textContent = 'Partially Paid';
+                    statusDiv.style.background = 'var(--warning-color)';
+                    statusDiv.style.color = 'white';
+                } else {
+                    statusDiv.textContent = 'Pending Payment';
+                    statusDiv.style.background = 'var(--secondary-color)';
+                    statusDiv.style.color = 'var(--text-primary)';
+                }
+            }
+        }
+        
+        if (bookingInput && paidInput) {
+            bookingInput.addEventListener('input', calculatePaymentStatus);
+            paidInput.addEventListener('input', calculatePaymentStatus);
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+
+{% block title %}Vehicles - Transport Accounting System{% endblock %}
+
+{% block content %}
+<div class="vehicles-page">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Vehicle Management</h2>
+            <button class="btn btn-primary" onclick="addVehicle()">Add Vehicle</button>
+        </div>
+        
+        <div class="table-container">
+            <table class="table" id="vehiclesTable">
+                <thead>
+                    <tr>
+                        <th>Vehicle No</th>
+                        <th>Model</th>
+                        <th>FC Due Date</th>
+                        <th>Insurance Due Date</th>
+                        <th>Last Service</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for vehicle in vehicles %}
+                    <tr>
+                        <td>{{ vehicle.vehicle_no }}</td>
+                        <td>{{ vehicle.model or 'N/A' }}</td>
+                        <td>{{ vehicle.fc_due_date or 'N/A' }}</td>
+                        <td>{{ vehicle.insurance_due_date or 'N/A' }}</td>
+                        <td>{{ vehicle.last_service_date or 'N/A' }}</td>
+                        <td>
+                            <span class="badge badge-{{ 'success' if vehicle.status == 'active' else 'secondary' }}">
+                                {{ vehicle.status.title() }}
+                            </span>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-secondary" onclick="editVehicle({{ vehicle.id }})">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteVehicle({{ vehicle.id }})">Delete</button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: var(--text-secondary);">
+                            No vehicles registered yet
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add Vehicle Modal -->
+<div class="modal" id="vehicleModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="vehicleModalTitle">Add New Vehicle</h3>
+            <button type="button" onclick="closeModal(this.closest('.modal'))" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="vehicleForm">
+                <input type="hidden" id="vehicle_id" name="id">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="vehicle_no" class="form-label">Vehicle Number *</label>
+                        <input type="text" id="vehicle_no" name="vehicle_no" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="model" class="form-label">Model</label>
+                        <input type="text" id="model" name="model" class="form-control">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="fc_due_date" class="form-label">FC Due Date</label>
+                        <input type="date" id="fc_due_date" name="fc_due_date" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="insurance_due_date" class="form-label">Insurance Due Date</label>
+                        <input type="date" id="insurance_due_date" name="insurance_due_date" class="form-control">
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal(document.getElementById('vehicleModal'))">Cancel</button>
+            <button type="button" class="btn btn-primary" onclick="saveVehicle()">Save Vehicle</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function addVehicle() {
+        document.getElementById('vehicleModalTitle').textContent = 'Add New Vehicle';
+        document.getElementById('vehicleForm').reset();
+        document.getElementById('vehicle_id').value = '';
+        openModal('vehicleModal');
+    }
+    
+    function editVehicle(vehicleId) {
+        document.getElementById('vehicleModalTitle').textContent = 'Edit Vehicle';
+        const row = Array.from(document.querySelectorAll('#vehiclesTable tbody tr')).find(r => r.querySelector('button[onclick*="editVehicle(' + vehicleId + ')"]'));
+        if (row) {
+            document.getElementById('vehicle_id').value = vehicleId;
+            document.getElementById('vehicle_no').value = row.children[0].textContent.trim();
+            document.getElementById('model').value = row.children[1].textContent.trim() === 'N/A' ? '' : row.children[1].textContent.trim();
+            document.getElementById('fc_due_date').value = row.children[2].textContent.trim() === 'N/A' ? '' : row.children[2].textContent.trim();
+            document.getElementById('insurance_due_date').value = row.children[3].textContent.trim() === 'N/A' ? '' : row.children[3].textContent.trim();
+        }
+        openModal('vehicleModal');
+    }
+    
+    function deleteVehicle(vehicleId) {
+        if (!confirm('Are you sure you want to delete this vehicle?')) return;
+        fetch(`/api/vehicles/${vehicleId}`, { method: 'DELETE' })
+        .then(r => r.json()).then(res => {
+            if (res.success) { showAlert('Vehicle deleted', 'success'); location.reload(); }
+            else { showAlert(res.error || 'Delete failed', 'error'); }
+        }).catch(() => showAlert('Delete failed', 'error'));
+    }
+    
+    function saveVehicle() {
+        const form = document.getElementById('vehicleForm');
+        const formData = new FormData(form);
+        const vehicleData = Object.fromEntries(formData);
+        
+        // Remove empty values
+        Object.keys(vehicleData).forEach(key => {
+            if (vehicleData[key] === '') {
+                delete vehicleData[key];
+            }
+        });
+        
+        const isEdit = !!vehicleData.id;
+        const url = isEdit ? `/api/vehicles/${vehicleData.id}` : '/api/vehicles';
+        const method = isEdit ? 'PUT' : 'POST';
+        fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(vehicleData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('Vehicle added successfully!', 'success');
+                closeModal(document.getElementById('vehicleModal'));
+                form.reset();
+                location.reload();
+            } else {
+                showAlert(data.error || 'Failed to add vehicle', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showAlert('Failed to add vehicle', 'error');
+        });
+    }
+</script>
+{% endblock %}

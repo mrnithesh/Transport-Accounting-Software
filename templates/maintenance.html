@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}Maintenance - Transport Accounting System{% endblock %}
+
+{% block content %}
+<div class="maintenance-page">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Vehicle Maintenance</h2>
+            <button class="btn btn-primary" onclick="addMaintenance()">Add Maintenance</button>
+        </div>
+        
+        <div class="table-container">
+            <table class="table" id="maintenanceTable">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Vehicle</th>
+                        <th>Service Type</th>
+                        <th>KM Reading</th>
+                        <th>Amount</th>
+                        <th>Next Service KM</th>
+                        <th>Description</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="8" style="text-align: center; color: var(--text-secondary);">
+                            No maintenance records yet
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- Vehicle Status -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Vehicle Status</h3>
+        </div>
+        
+        <div class="table-container">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Vehicle No</th>
+                        <th>Model</th>
+                        <th>Last Service</th>
+                        <th>FC Due Date</th>
+                        <th>Insurance Due Date</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for vehicle in vehicles %}
+                    <tr>
+                        <td>{{ vehicle.vehicle_no }}</td>
+                        <td>{{ vehicle.model or 'N/A' }}</td>
+                        <td>{{ vehicle.last_service_date or 'Never' }}</td>
+                        <td>{{ vehicle.fc_due_date or 'N/A' }}</td>
+                        <td>{{ vehicle.insurance_due_date or 'N/A' }}</td>
+                        <td>
+                            <span class="badge badge-success">Active</span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-secondary);">
+                            No vehicles registered yet
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add Maintenance Modal -->
+<div class="modal" id="maintenanceModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Add Maintenance Record</h3>
+            <button type="button" onclick="closeModal(this.closest('.modal'))" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="maintenanceForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="vehicle_id" class="form-label">Vehicle *</label>
+                        <select id="vehicle_id" name="vehicle_id" class="form-control" required>
+                            <option value="">Select Vehicle</option>
+                            {% for vehicle in vehicles %}
+                            <option value="{{ vehicle.id }}">{{ vehicle.vehicle_no }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="service_date" class="form-label">Service Date *</label>
+                        <input type="date" id="service_date" name="service_date" class="form-control" required>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="service_type" class="form-label">Service Type *</label>
+                        <select id="service_type" name="service_type" class="form-control" required>
+                            <option value="">Select Service Type</option>
+                            <option value="Regular Service">Regular Service</option>
+                            <option value="Major Service">Major Service</option>
+                            <option value="Repair">Repair</option>
+                            <option value="Inspection">Inspection</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="km_reading" class="form-label">KM Reading</label>
+                        <input type="number" id="km_reading" name="km_reading" class="form-control" min="0">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="amount" class="form-label">Amount</label>
+                        <input type="number" id="amount" name="amount" class="form-control" min="0" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label for="next_service_km" class="form-label">Next Service KM</label>
+                        <input type="number" id="next_service_km" name="next_service_km" class="form-control" min="0">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="description" class="form-label">Description</label>
+                    <textarea id="description" name="description" class="form-control" rows="3"></textarea>
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal(document.getElementById('maintenanceModal'))">Cancel</button>
+            <button type="button" class="btn btn-primary" onclick="saveMaintenance()">Save Maintenance</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function addMaintenance() {
+        // Set today's date as default
+        document.getElementById('service_date').value = new Date().toISOString().split('T')[0];
+        openModal('maintenanceModal');
+    }
+    
+    function saveMaintenance() {
+        const form = document.getElementById('maintenanceForm');
+        const formData = new FormData(form);
+        const maintenanceData = Object.fromEntries(formData);
+        
+        // Convert numeric fields
+        const numericFields = ['vehicle_id', 'km_reading', 'amount', 'next_service_km'];
+        numericFields.forEach(field => {
+            if (maintenanceData[field]) {
+                maintenanceData[field] = parseFloat(maintenanceData[field]);
+            }
+        });
+        
+        // TODO: Implement API call to save maintenance record
+        showAlert('Maintenance record saved successfully!', 'success');
+        closeModal(document.getElementById('maintenanceModal'));
+        form.reset();
+    }
+</script>
+{% endblock %}

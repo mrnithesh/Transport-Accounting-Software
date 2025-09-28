@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - Transport Accounting System{% endblock %}
+
+{% block content %}
+<div class="reports-page">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Reports & Analytics</h2>
+        </div>
+        
+        <!-- Report Filters -->
+        <div class="form-row" style="margin-bottom: 2rem;">
+            <div class="form-group">
+                <label for="report_type" class="form-label">Report Type</label>
+                <select id="report_type" class="form-control">
+                    <option value="trip_summary">Trip Summary</option>
+                    <option value="monthly_profit">Monthly Profit</option>
+                    <option value="vehicle_performance">Vehicle Performance</option>
+                    <option value="maintenance_summary">Maintenance Summary</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="date_from" class="form-label">From Date</label>
+                <input type="date" id="date_from" class="form-control">
+            </div>
+            <div class="form-group">
+                <label for="date_to" class="form-label">To Date</label>
+                <input type="date" id="date_to" class="form-control">
+            </div>
+            <div class="form-group">
+                <label class="form-label">&nbsp;</label>
+                <button class="btn btn-primary" onclick="generateReport()">Generate Report</button>
+            </div>
+        </div>
+        
+        <!-- Report Results -->
+        <div id="reportResults" style="display: none;">
+            <div class="table-container">
+                <table class="table" id="reportTable">
+                    <thead id="reportTableHead">
+                        <!-- Dynamic headers -->
+                    </thead>
+                    <tbody id="reportTableBody">
+                        <!-- Dynamic content -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <div style="margin-top: 1rem;">
+                <button class="btn btn-secondary" onclick="exportReport()">Export to Excel</button>
+                <button class="btn btn-secondary" onclick="printReport()">Print Report</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Quick Reports -->
+    <div class="dashboard-grid">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">This Month Summary</h3>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="monthlyTrips">0</div>
+                <div class="stat-label">Total Trips</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="monthlyProfit">₹0</div>
+                <div class="stat-label">Total Profit</div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Vehicle Performance</h3>
+            </div>
+            <div id="vehiclePerformance">
+                <p style="color: var(--text-secondary);">No data available</p>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Top Routes</h3>
+            </div>
+            <div id="topRoutes">
+                <p style="color: var(--text-secondary);">No data available</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function generateReport() {
+        const reportType = document.getElementById('report_type').value;
+        const dateFrom = document.getElementById('date_from').value;
+        const dateTo = document.getElementById('date_to').value;
+        
+        // Set default dates if not provided
+        if (!dateFrom) {
+            const today = new Date();
+            const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+            document.getElementById('date_from').value = firstDay.toISOString().split('T')[0];
+        }
+        
+        if (!dateTo) {
+            document.getElementById('date_to').value = new Date().toISOString().split('T')[0];
+        }
+        
+        // Show loading state
+        showAlert('Generating report...', 'info');
+        
+        // Simulate report generation
+        setTimeout(() => {
+            displayReport(reportType);
+            document.getElementById('reportResults').style.display = 'block';
+            showAlert('Report generated successfully!', 'success');
+        }, 1000);
+    }
+    
+    function displayReport(reportType) {
+        const tableHead = document.getElementById('reportTableHead');
+        const tableBody = document.getElementById('reportTableBody');
+        
+        // Clear existing content
+        tableHead.innerHTML = '';
+        tableBody.innerHTML = '';
+        
+        switch(reportType) {
+            case 'trip_summary':
+                displayTripSummary();
+                break;
+            case 'monthly_profit':
+                displayMonthlyProfit();
+                break;
+            case 'vehicle_performance':
+                displayVehiclePerformance();
+                break;
+            case 'maintenance_summary':
+                displayMaintenanceSummary();
+                break;
+        }
+    }
+    
+    function displayTripSummary() {
+        const tableHead = document.getElementById('reportTableHead');
+        const tableBody = document.getElementById('reportTableBody');
+        
+        tableHead.innerHTML = `
+            <tr>
+                <th>Date</th>
+                <th>Vehicle</th>
+                <th>Route</th>
+                <th>Booking</th>
+                <th>Expenses</th>
+                <th>Profit/Loss</th>
+            </tr>
+        `;
+        
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="6" style="text-align: center; color: var(--text-secondary);">
+                    No trip data available for the selected period
+                </td>
+            </tr>
+        `;
+    }
+    
+    function displayMonthlyProfit() {
+        const tableHead = document.getElementById('reportTableHead');
+        const tableBody = document.getElementById('reportTableBody');
+        
+        tableHead.innerHTML = `
+            <tr>
+                <th>Month</th>
+                <th>Total Trips</th>
+                <th>Total Booking</th>
+                <th>Total Expenses</th>
+                <th>Net Profit</th>
+            </tr>
+        `;
+        
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="5" style="text-align: center; color: var(--text-secondary);">
+                    No profit data available for the selected period
+                </td>
+            </tr>
+        `;
+    }
+    
+    function displayVehiclePerformance() {
+        const tableHead = document.getElementById('reportTableHead');
+        const tableBody = document.getElementById('reportTableBody');
+        
+        tableHead.innerHTML = `
+            <tr>
+                <th>Vehicle</th>
+                <th>Total Trips</th>
+                <th>Total KM</th>
+                <th>Total Profit</th>
+                <th>Avg Profit/Trip</th>
+            </tr>
+        `;
+        
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="5" style="text-align: center; color: var(--text-secondary);">
+                    No vehicle performance data available
+                </td>
+            </tr>
+        `;
+    }
+    
+    function displayMaintenanceSummary() {
+        const tableHead = document.getElementById('reportTableHead');
+        const tableBody = document.getElementById('reportTableBody');
+        
+        tableHead.innerHTML = `
+            <tr>
+                <th>Vehicle</th>
+                <th>Service Type</th>
+                <th>Date</th>
+                <th>KM Reading</th>
+                <th>Amount</th>
+            </tr>
+        `;
+        
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="5" style="text-align: center; color: var(--text-secondary);">
+                    No maintenance data available
+                </td>
+            </tr>
+        `;
+    }
+    
+    function exportReport() {
+        const reportType = document.getElementById('report_type').value;
+        const filename = `${reportType}_report_${new Date().toISOString().split('T')[0]}`;
+        exportToExcel('reportTable', filename);
+    }
+    
+    function printReport() {
+        window.print();
+    }
+    
+    // Initialize default dates
+    document.addEventListener('DOMContentLoaded', function() {
+        const today = new Date();
+        const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+        
+        document.getElementById('date_from').value = firstDay.toISOString().split('T')[0];
+        document.getElementById('date_to').value = today.toISOString().split('T')[0];
+    });
+</script>
+{% endblock %}
